@@ -5,6 +5,7 @@ import {
 } from "../controllers/file.controller";
 import { authenticate } from "../middleware/auth";
 import { upload } from "../config/multer";
+import { allowedFilesLength } from "../constants";
 
 const router = Router();
 
@@ -12,7 +13,7 @@ const router = Router();
 router.post(
   "/upload",
   authenticate,
-  upload.single("file"),
+  upload.array("files", allowedFilesLength),
   uploadFileController
 );
 

@@ -6,3 +6,5 @@ export enum Visibility {
 export const limitedFileSize = 10 * 1024 * 1024; // 10MB
 
 export const allowedFileTypes = ["image/jpeg", "image/png", "application/pdf"];
+
+export const allowedFilesLength = 10;
