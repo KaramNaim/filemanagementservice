@@ -19,7 +19,7 @@ const authenticate = async (
       return;
     }
 
-    req.user = user;
+    req.user = user.dataValues;
     next();
   } catch (error) {
     console.error("Authentication error:", error);

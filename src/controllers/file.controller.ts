@@ -44,7 +44,7 @@ const getGroupedFilesController = async (req: Request, res: Response) => {
       return;
     }
 
-    const groupedFiles = await getFilesGroupedByFolders(req.user.id);
+    const groupedFiles = await getFilesGroupedByFolders(req.user.uuid);
     res.status(200).json({ groupedFiles });
     return;
   } catch (error) {

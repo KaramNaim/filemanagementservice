@@ -50,8 +50,10 @@ export const uploadFileService = async (
   return uploadedFiles;
 };
 
-export const getFilesGroupedByFolders = async (userId: number) => {
-  const files = await File.findAll({ where: { userId, isDeleted: false } });
+export const getFilesGroupedByFolders = async (userId: string) => {
+  const files = await File.findAll({
+    where: { userId, isDeleted: false },
+  });
 
   const groupedFiles: Record<string, any[]> = {};
   files.forEach((file) => {
