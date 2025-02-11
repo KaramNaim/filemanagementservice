@@ -6,15 +6,26 @@ const authenticate = async (
   res: Response,
   next: NextFunction
 ) => {
-  const apiKey = req.headers["x-api-key"];
-  if (!apiKey) return res.status(403).json({ error: "API key required" });
+  try {
+    const apiKey = req.headers["x-api-key"] as string;
+    if (!apiKey) {
+      res.status(403).json({ error: "API key required" });
+      return;
+    }
 
-  const user = await User.findOne({ where: { apiKey } });
-  if (!user) return res.status(401).json({ error: "Invalid API key" });
+    const user = await User.findOne({ where: { apiKey } });
+    if (!user) {
+      res.status(401).json({ error: "Invalid API key" });
+      return;
+    }
 
-  // @ts-ignore
-  req.user = user;
-  next();
+    req.user = user;
+    next();
+  } catch (error) {
+    console.error("Authentication error:", error);
+    res.status(500).json({ error: "Internal server error" });
+    return;
+  }
 };
 
 export { authenticate };

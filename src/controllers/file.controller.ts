@@ -1,17 +1,57 @@
 import { Request, Response, NextFunction } from "express";
-import { uploadFileService } from "../services/file.service";
+import {
+  getFilesGroupedByFolders,
+  uploadFileService,
+} from "../services/file.service";
 
-export const uploadFileController = async (req: Request, res: Response, next: NextFunction) => {
+const uploadFileController = async (
+  req: Request,
+  res: Response,
+  next: NextFunction
+) => {
   try {
-    const result = await uploadFileService(req);
-    
-    if (result) {
-      return res.status(201).json({ message: "File uploaded successfully" });
+    if (!req.files || !req.body.folderPath) {
+      res
+        .status(400)
+        .json({ message: "No files uploaded or folder path missing" });
+      return;
+    }
+
+    const files = Array.isArray(req.files) ? req.files : [];
+    const folderPath = req.body.folderPath;
+    const uploadedFiles = await uploadFileService(req.user, files, folderPath);
+
+    if (uploadedFiles) {
+      res
+        .status(201)
+        .json({ message: "Files uploaded successfully", files: uploadedFiles });
+      return;
     } else {
-      return res.status(400).json({ message: "File upload failed" });
+      res.status(400).json({ message: "Files upload failed" });
+      return;
     }
   } catch (error) {
     console.error("Upload error:", error);
-    return res.status(500).json({ message: "Internal server error" });
+    res.status(500).json({ message: "Internal server error" });
+    return;
   }
 };
+
+const getGroupedFilesController = async (req: Request, res: Response) => {
+  try {
+    if (!req.user) {
+      res.status(401).json({ message: "Unauthorized" });
+      return;
+    }
+
+    const groupedFiles = await getFilesGroupedByFolders(req.user.id);
+    res.status(200).json({ groupedFiles });
+    return;
+  } catch (error) {
+    console.error("Fetch grouped files error:", error);
+    res.status(500).json({ message: "Internal server error" });
+    return;
+  }
+};
+
+export { uploadFileController, getGroupedFilesController };
