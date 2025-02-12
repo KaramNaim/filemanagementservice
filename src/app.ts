@@ -7,12 +7,13 @@ dotenv.config();
 const app = express();
 
 app.use(cors());
-app.use(express.json());
 
 // File Routes
 app.use("/v1/file", fileRoutes);
 
 // User Routes
 app.use("/v1/user", userRoutes);
+
+app.use(express.json());
 
 export default app;

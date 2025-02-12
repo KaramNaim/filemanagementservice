@@ -1,6 +1,10 @@
-
 import { DataTypes, Sequelize, Model } from "sequelize";
-import { StorageProvider, Visibility, TableNames } from "../constants";
+import {
+  StorageProvider,
+  Visibility,
+  TableNames,
+  FileType,
+} from "../constants";
 
 export class File extends Model {
   public id!: number;
@@ -12,6 +16,7 @@ export class File extends Model {
   public originalName!: string;
   public size!: number;
   public mimeType!: string;
+  public type!: FileType;
   public metadata!: object;
   public checksum!: string;
   public storageProvider!: string;
@@ -55,7 +60,7 @@ export const defineFileModel = async (sequelize: Sequelize) => {
         allowNull: false,
       },
       type: {
-        type: DataTypes.STRING,
+        type: DataTypes.ENUM(...Object.values(FileType)),
         allowNull: false,
       },
       mimeType: {

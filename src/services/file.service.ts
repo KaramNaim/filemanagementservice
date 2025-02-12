@@ -1,4 +1,5 @@
 import { s3 } from "../config/aws-s3";
+import { getFileCategory } from "../helpers";
 import { File, User } from "../models";
 import crypto from "crypto";
 
@@ -20,6 +21,14 @@ export const uploadFileService = async (
       .update(file.buffer)
       .digest("hex");
 
+    console.debug("file info", {
+      fileOriginalName,
+      fileKey,
+      fileSize,
+      fileMimeType,
+      fileChecksum,
+    });
+
     // Step 2: Upload file to S3
     await s3
       .upload({
@@ -39,6 +48,7 @@ export const uploadFileService = async (
       mimeType: fileMimeType,
       checksum: fileChecksum,
       originalName: fileOriginalName,
+      type: getFileCategory(fileMimeType),
       metadata: { uploadedBy: user.name },
       fullPath: `https://${process.env.AWS_BUCKET_NAME}.s3.amazonaws.com/${fileKey}`,
     });
@@ -57,7 +67,7 @@ export const getFilesGroupedByFolders = async (userId: string) => {
 
   const groupedFiles: Record<string, any[]> = {};
   files.forEach((file) => {
-    const folderPath = file.path; // Full folder path from request
+    const folderPath = file.dataValues.path; // Full folder path from request
     if (!groupedFiles[folderPath]) {
       groupedFiles[folderPath] = [];
     }

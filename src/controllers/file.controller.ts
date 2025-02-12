@@ -3,6 +3,7 @@ import {
   getFilesGroupedByFolders,
   uploadFileService,
 } from "../services/file.service";
+import { UniqueConstraintError, ValidationError } from "sequelize";
 
 const uploadFileController = async (
   req: Request,
@@ -10,28 +11,117 @@ const uploadFileController = async (
   next: NextFunction
 ) => {
   try {
-    if (!req.files || !req.body.folderPath) {
-      res
-        .status(400)
-        .json({ message: "No files uploaded or folder path missing" });
+    const isSingleFileUpload = req.file && !req.files;
+
+    if ((!req.file && !req.files) || !req.body.folderPath) {
+      res.status(400).json({
+        message: `No ${isSingleFileUpload ? "file" : "files"} uploaded or folder path missing`,
+      });
       return;
     }
 
-    const files = Array.isArray(req.files) ? req.files : [];
+    const files = req.file
+      ? [req.file]
+      : Array.isArray(req.files)
+        ? req.files
+        : [];
     const folderPath = req.body.folderPath;
     const uploadedFiles = await uploadFileService(req.user, files, folderPath);
 
     if (uploadedFiles) {
-      res
-        .status(201)
-        .json({ message: "Files uploaded successfully", files: uploadedFiles });
+      res.status(201).json({
+        message: `${isSingleFileUpload ? "File" : "Files"} uploaded successfully`,
+        files: uploadedFiles,
+      });
       return;
     } else {
-      res.status(400).json({ message: "Files upload failed" });
+      res.status(400).json({
+        message: `${isSingleFileUpload ? "File" : "Files"} upload failed`,
+      });
       return;
     }
   } catch (error) {
     console.error("Upload error:", error);
+
+    if (error instanceof UniqueConstraintError) {
+      res.status(409).json({
+        message: "Duplicate file detected. The same file already exists.",
+        detail: error.errors.map((e) => e.message),
+      });
+      return;
+    }
+
+    if (error instanceof ValidationError) {
+      res.status(400).json({
+        message: "Validation error while uploading the file.",
+        detail: error.errors.map((e) => e.message),
+      });
+      return;
+    }
+
+    res.status(500).json({ message: "Internal server error" });
+    return;
+  }
+};
+
+const dynamicUploadFilesController = async (
+  req: Request,
+  res: Response,
+  next: NextFunction
+) => {
+  try {
+    const filesObject = req.files as
+      | { [fieldname: string]: Express.Multer.File[] }
+      | undefined;
+
+    const singleFile = filesObject?.["file"] ? filesObject["file"][0] : null;
+    const multipleFiles = filesObject?.["files"] || [];
+
+    // Determine whether it's a single or multiple file upload
+    const isSingleFileUpload = !!singleFile && multipleFiles.length === 0;
+    const files = singleFile ? [singleFile] : multipleFiles;
+
+    if (files.length === 0 || !req.body.folderPath) {
+      res.status(400).json({
+        message: `No ${isSingleFileUpload ? "file" : "files"} uploaded or folder path missing`,
+      });
+      return;
+    }
+
+    const folderPath = req.body.folderPath;
+    const uploadedFiles = await uploadFileService(req.user, files, folderPath);
+
+    if (uploadedFiles) {
+      res.status(201).json({
+        message: `${isSingleFileUpload ? "File" : "Files"} uploaded successfully`,
+        files: uploadedFiles,
+      });
+      return;
+    } else {
+      res.status(400).json({
+        message: `${isSingleFileUpload ? "File" : "Files"} upload failed`,
+      });
+      return;
+    }
+  } catch (error) {
+    console.error("Upload error:", error);
+
+    if (error instanceof UniqueConstraintError) {
+      res.status(409).json({
+        message: "Duplicate file detected. The same file already exists.",
+        detail: error.errors.map((e) => e.message),
+      });
+      return;
+    }
+
+    if (error instanceof ValidationError) {
+      res.status(400).json({
+        message: "Validation error while uploading the file.",
+        detail: error.errors.map((e) => e.message),
+      });
+      return;
+    }
+
     res.status(500).json({ message: "Internal server error" });
     return;
   }
@@ -54,4 +144,8 @@ const getGroupedFilesController = async (req: Request, res: Response) => {
   }
 };
 
-export { uploadFileController, getGroupedFilesController };
+export {
+  uploadFileController,
+  dynamicUploadFilesController,
+  getGroupedFilesController,
+};
