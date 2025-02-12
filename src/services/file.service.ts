@@ -21,14 +21,6 @@ export const uploadFileService = async (
       .update(file.buffer)
       .digest("hex");
 
-    console.debug("file info", {
-      fileOriginalName,
-      fileKey,
-      fileSize,
-      fileMimeType,
-      fileChecksum,
-    });
-
     // Step 2: Upload file to S3
     await s3
       .upload({
