@@ -1,9 +1,13 @@
+import { Op } from "sequelize";
 import { Request, Response } from "express";
 import { User } from "../models/user.model";
 
 const getAllUsersController = async (req: Request, res: Response) => {
   try {
-    const users = await User.findAll();
+    const users = await User.findAll({
+      where: { id: { [Op.ne]: req.user.id } },
+    });
+
     res.status(200).json({ users });
     return;
   } catch (error) {
