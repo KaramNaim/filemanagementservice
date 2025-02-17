@@ -74,7 +74,6 @@ export const defineFileModel = async (sequelize: Sequelize) => {
       checksum: {
         type: DataTypes.STRING,
         allowNull: false,
-        unique: true, // Helps detect duplicate files
       },
       storageProvider: {
         type: DataTypes.STRING,
@@ -126,6 +125,12 @@ export const defineFileModel = async (sequelize: Sequelize) => {
       tableName: TableNames.FILES,
       timestamps: true, // Enables createdAt and updatedAt
       paranoid: true, // Enables soft delete (deletedAt field)
+      indexes: [
+        {
+          unique: true,
+          fields: ["checksum", "userId"], // Allow duplicate checksums but only for different users
+        },
+      ],
     }
   );
 };
