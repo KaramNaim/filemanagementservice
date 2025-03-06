@@ -13,7 +13,7 @@ const authenticate = async (
       return;
     }
 
-    const user = await User.findOne({ where: { apiKey } });
+    const user = await User.findOne({ where: { apiKey, isDeleted: false } });
     if (!user) {
       res.status(401).json({ error: "Invalid API key" });
       return;

@@ -1,7 +1,7 @@
 import { Sequelize } from "sequelize";
 import dotenv from "dotenv";
 import { defineUserModel, User } from "../models";
-import { defineFileModel } from "../models/file.model";
+import { defineFileModel, File } from "../models/file.model";
 
 dotenv.config();
 
@@ -41,6 +41,10 @@ const initModels = async () => {
   await connectDB();
   await defineUserModel(sequelize);
   await defineFileModel(sequelize);
+
+  // Ensure associations are set after initialization
+  User.hasMany(File, { foreignKey: "userId", as: "files" }); // Ensure this runs after both models exist
+  File.belongsTo(User, { foreignKey: "userId", as: "user" });
 
   // Sync database
   await sequelize.sync();
