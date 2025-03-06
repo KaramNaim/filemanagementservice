@@ -1,6 +1,10 @@
-
 import { DataTypes, Sequelize, Model } from "sequelize";
-import { StorageProvider, Visibility, TableNames } from "../constants";
+import {
+  StorageProvider,
+  Visibility,
+  TableNames,
+  FileType,
+} from "../constants";
 
 export class File extends Model {
   public id!: number;
@@ -12,6 +16,7 @@ export class File extends Model {
   public originalName!: string;
   public size!: number;
   public mimeType!: string;
+  public type!: FileType;
   public metadata!: object;
   public checksum!: string;
   public storageProvider!: string;
@@ -55,7 +60,7 @@ export const defineFileModel = async (sequelize: Sequelize) => {
         allowNull: false,
       },
       type: {
-        type: DataTypes.STRING,
+        type: DataTypes.ENUM(...Object.values(FileType)),
         allowNull: false,
       },
       mimeType: {
@@ -69,7 +74,6 @@ export const defineFileModel = async (sequelize: Sequelize) => {
       checksum: {
         type: DataTypes.STRING,
         allowNull: false,
-        unique: true, // Helps detect duplicate files
       },
       storageProvider: {
         type: DataTypes.STRING,
@@ -121,6 +125,12 @@ export const defineFileModel = async (sequelize: Sequelize) => {
       tableName: TableNames.FILES,
       timestamps: true, // Enables createdAt and updatedAt
       paranoid: true, // Enables soft delete (deletedAt field)
+      indexes: [
+        {
+          unique: true,
+          fields: ["checksum", "userId"], // Allow duplicate checksums but only for different users
+        },
+      ],
     }
   );
 };

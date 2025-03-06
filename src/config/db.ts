@@ -1,19 +1,12 @@
 import { Sequelize } from "sequelize";
 import dotenv from "dotenv";
 import { defineUserModel, User } from "../models";
-import { defineFileModel } from "../models/file.model";
+import { defineFileModel, File } from "../models/file.model";
 
 dotenv.config();
 
 // Destructure environment variables
-const {
-  DB_NAME,
-  DB_USER,
-  DB_PASSWORD,
-  DB_HOST,
-  DB_PORT,
-  DB_SSL
-} = process.env;
+const { DB_NAME, DB_USER, DB_PASSWORD, DB_HOST, DB_PORT, DB_SSL } = process.env;
 
 // Initialize Sequelize with PostgreSQL connection
 const sequelize = new Sequelize(DB_NAME!, DB_USER!, DB_PASSWORD, {
@@ -25,7 +18,10 @@ const sequelize = new Sequelize(DB_NAME!, DB_USER!, DB_PASSWORD, {
     timestamps: true, // Automatically add createdAt and updatedAt fields
   },
   dialectOptions: {
-    ssl: DB_SSL === "true" ? { require: true, rejectUnauthorized: false } : undefined,
+    ssl:
+      DB_SSL === "true"
+        ? { require: true, rejectUnauthorized: false }
+        : undefined,
   },
 });
 
@@ -46,8 +42,12 @@ const initModels = async () => {
   await defineUserModel(sequelize);
   await defineFileModel(sequelize);
 
+  // Ensure associations are set after initialization
+  User.hasMany(File, { foreignKey: "userId", as: "files" }); // Ensure this runs after both models exist
+  File.belongsTo(User, { foreignKey: "userId", as: "user" });
+
   // Sync database
-  await sequelize.sync()
+  await sequelize.sync();
   await ensureDefaultUser(); // Creates tables if they do not exist
   console.log("✅ Database synchronized.");
 };
