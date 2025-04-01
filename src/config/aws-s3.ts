@@ -1,12 +1,12 @@
-import AWS from "aws-sdk";
-import dotenv from "dotenv";
+import { S3 } from "@aws-sdk/client-s3";
+import { SH_AWS_ACCESS_KEY_ID, SH_AWS_SECRET_ACCESS_KEY, SH_AWS_REGION } from "./env";
 
-dotenv.config();
-
-const s3 = new AWS.S3({
-  accessKeyId: process.env.AWS_ACCESS_KEY_ID,
-  secretAccessKey: process.env.AWS_SECRET_ACCESS_KEY,
-  region: process.env.AWS_REGION,
-});
+const s3 = new S3([{
+  credentials: {
+    accessKeyId: SH_AWS_ACCESS_KEY_ID,
+    secretAccessKey: SH_AWS_SECRET_ACCESS_KEY,
+  },
+  region: SH_AWS_REGION,
+}]);
 
 export { s3 };

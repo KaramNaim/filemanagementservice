@@ -1,55 +1,31 @@
-import { Request, Response } from "express";
-import { User } from "../models/user.model";
-import jwt from "jsonwebtoken";
+import { Request, Response, NextFunction } from "express";
+import { authenticateUser, getUserInfo } from "../services/auth.service";
 
-const JWT_SECRET = process.env.JWT_SECRET || "your_secret_key"; // Make sure to store this in .env
-
-export const loginAdminWithApiKey = async (req: Request, res: Response) => {
+export const login = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
-    const { apiKey } = req.body;
-
-    if (!apiKey) {
-      res.status(400).json({ message: "API key is required" });
-      return;
-    }
-
-    // Find the user by API key
-    const user = await User.findOne({ where: { apiKey, isDeleted: false } });
-
-    if (!user) {
-      res.status(401).json({ message: "Invalid API key" });
-      return;
-    }
-
-    // Check if user is an admin
-    if (user.dataValues.type !== "admin") {
-      res.status(403).json({ message: "Access denied. Admins only" });
-      return;
-    }
-
-    // Generate JWT token and refresh token
-    const payload = {
-      uuid: user.dataValues.uuid,
-      name: user.dataValues.name,
-      role: "admin",
-      apiKey,
-    };
-
-    const token = jwt.sign(payload, JWT_SECRET, { expiresIn: "1h" });
-    const refreshToken = jwt.sign(payload, JWT_SECRET, { expiresIn: "7d" });
-
-    res.status(200).json({
-      message: "Admin login successful",
-      bearer: { token, refreshToken },
-      user: {
-        uuid: user.dataValues.uuid,
-        name: user.dataValues.name,
-        role: "admin",
-      },
-    });
-    return;
+    const { email, password } = req.body;
+    const result = await authenticateUser({email, password});
+    res.json(result);
   } catch (error) {
-    console.error("Admin login error:", error);
-    res.status(500).json({ message: "Internal server error" });
+    if (error instanceof Error) {
+      res.status(401).json({ message: error.message });
+    } else {
+      res.status(401).json({ message: "Invalid Credentials" });
+    }
   }
 };
+
+
+export const getUserFromRequest = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const { uuid, email } = req.user;
+      const result = await getUserInfo({userId: uuid, email});
+      res.json(result);
+    } catch (error) {
+      if (error instanceof Error) {
+        res.status(401).json({ message: error.message });
+      } else {
+        res.status(401).json({ message: "Invalid User" });
+      }
+    }
+  };

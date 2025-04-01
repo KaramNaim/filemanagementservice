@@ -1,4 +1,6 @@
 import { DataTypes, Sequelize, Model } from "sequelize";
+import { getFilePrivateURL } from "../utils/s3-buckets";
+import { Client, S3Bucket } from ".";
 import {
   StorageProvider,
   Visibility,
@@ -9,23 +11,51 @@ import {
 export class File extends Model {
   public id!: number;
   public uuid!: string;
-  public isDeleted!: boolean;
-  public deletedAt!: Date | null;
-  public path!: string;
-  public fullPath!: string;
+  public key!: string;
+  public clientUuid!: string;
+  public providerUuid!: string;
+  public url!: string;
+  public publicUrl!: string;
+  public privateUrl!: string;
+
+  public storageProvider!: string;
+  public path!: string; // path to file in storage
+
   public originalName!: string;
   public size!: number;
   public mimeType!: string;
+  public extension!: string;
   public type!: FileType;
+
   public metadata!: object;
-  public checksum!: string;
-  public storageProvider!: string;
+  public isDownloadable!: boolean;
   public visibility!: number;
   public expiresAt!: Date | null;
-  public userId!: string;
-  public isEncrypted!: boolean;
+
   public encryptionKeyId!: string | null;
-  public isDownloadable!: boolean;
+  public isEncrypted!: boolean;
+
+  public checksum!: string;
+
+  // Define the method to get the correct URL
+  public async getUrl(): Promise<string> {
+    const file = this.toJSON();
+    if (file.visibility === Visibility.PUBLIC) {
+      return file.publicUrl;
+    }
+
+    // Assuming you have `getFilePrivateURL` defined somewhere
+    return getFilePrivateURL({
+      bucketName: file.s3Bucket?.name, // Use alias from association
+      key: file.key
+    });
+  }
+
+  public async toJSONWithUrl(): Promise<any> {
+    const json = this.toJSON();
+    json.url = await this.getUrl();
+    return json;
+  }
 }
 
 export const defineFileModel = async (sequelize: Sequelize) => {
@@ -43,11 +73,44 @@ export const defineFileModel = async (sequelize: Sequelize) => {
         defaultValue: DataTypes.UUIDV4, // Auto-generate UUID
         allowNull: false,
       },
-      path: {
+      clientUuid: {
+        type: DataTypes.UUID,
+        allowNull: false,
+        references: {
+          model: TableNames.CLIENTS,
+          key: "uuid",
+        },
+      },
+      providerUuid: {
+        type: DataTypes.UUID,
+        allowNull: false,
+        references: {
+          model: TableNames.S3BUCKETS,
+          key: "uuid",
+        },
+      },
+      key: {
         type: DataTypes.STRING,
         allowNull: false,
       },
-      fullPath: {
+      url: {
+        type: DataTypes.STRING,
+        allowNull: false,
+      },
+      publicUrl: {
+        type: DataTypes.STRING,
+        allowNull: true,
+      },
+      privateUrl: {
+        type: DataTypes.STRING,
+        allowNull: false,
+      },
+      storageProvider: {
+        type: DataTypes.STRING,
+        allowNull: false,
+        defaultValue: StorageProvider.S3,
+      },
+      path: {
         type: DataTypes.STRING,
         allowNull: false,
       },
@@ -67,35 +130,27 @@ export const defineFileModel = async (sequelize: Sequelize) => {
         type: DataTypes.STRING,
         allowNull: false,
       },
+      extension: {
+        type: DataTypes.STRING,
+        allowNull: false,
+      },
       metadata: {
         type: DataTypes.JSONB,
         allowNull: true,
-      },
-      checksum: {
-        type: DataTypes.STRING,
-        allowNull: false,
-      },
-      storageProvider: {
-        type: DataTypes.STRING,
-        allowNull: false,
-        defaultValue: StorageProvider.S3,
       },
       visibility: {
         type: DataTypes.INTEGER,
         allowNull: false,
         defaultValue: Visibility.PRIVATE,
       },
+      isDownloadable: {
+        type: DataTypes.BOOLEAN,
+        allowNull: false,
+        defaultValue: true, // Default to downloadable
+      },
       expiresAt: {
         type: DataTypes.DATE,
         allowNull: true,
-      },
-      userId: {
-        type: DataTypes.UUID,
-        allowNull: false,
-        references: {
-          model: TableNames.USERS,
-          key: "uuid",
-        },
       },
       isEncrypted: {
         type: DataTypes.BOOLEAN,
@@ -106,18 +161,9 @@ export const defineFileModel = async (sequelize: Sequelize) => {
         type: DataTypes.STRING,
         allowNull: true, // Only required if `isEncrypted` is true
       },
-      isDownloadable: {
-        type: DataTypes.BOOLEAN,
+      checksum: {
+        type: DataTypes.STRING,
         allowNull: false,
-        defaultValue: true, // Default to downloadable
-      },
-      isDeleted: {
-        type: DataTypes.BOOLEAN,
-        defaultValue: false,
-      },
-      deletedAt: {
-        type: DataTypes.DATE,
-        allowNull: true,
       },
     },
     {
@@ -125,12 +171,18 @@ export const defineFileModel = async (sequelize: Sequelize) => {
       tableName: TableNames.FILES,
       timestamps: true, // Enables createdAt and updatedAt
       paranoid: true, // Enables soft delete (deletedAt field)
-      indexes: [
-        {
-          unique: true,
-          fields: ["checksum", "userId"], // Allow duplicate checksums but only for different users
-        },
-      ],
+      // indexes: [
+      //   {
+      //     unique: true,
+      //     fields: ["checksum", "clientUuid"], // Allow duplicate checksums but only for different clients
+      //   },
+      // ],
     }
   );
+};
+
+// Define association
+export const defineFileAssociations = async () => {
+  File.belongsTo(Client, { foreignKey: "clientUuid", as: "client" });
+  File.belongsTo(S3Bucket, { foreignKey: "providerUuid", as: "s3Bucket" });
 };

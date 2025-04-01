@@ -1,28 +1,56 @@
 import express from "express";
 import cors from "cors";
-import dotenv from "dotenv";
-import { fileRoutes, userRoutes, authRoutes, dashboardRoutes } from "./routes";
-import { setupSwagger } from "./config/swagger";
+import helmet from "helmet";
+import morgan from "morgan";
+import swaggerJSDoc from "swagger-jsdoc";
+import swaggerUi from "swagger-ui-express";
 
-dotenv.config();
+import { swaggerDefinition } from "./config/swagger";
+
+import routes from "./routes";
+import errorHandler from "./middlewares/errorHandler";
+
 const app = express();
 
-app.use(cors());
+// Middleware
 app.use(express.json());
+app.use(cors());
+app.use(helmet());
+app.use(morgan("dev"));
+// Error Handling Middleware
+app.use(errorHandler);
 
-// Load Swagger
-setupSwagger(app);
+// Routes
+app.use("/api", routes);
 
-// Auth Routes
-app.use("/v1/auth", authRoutes);
+app.get("/test", (req, res) => {
+  res.json({ message: "Hello from AWS Lambda!" });
+});
 
-// User Routes
-app.use("/v1/user", userRoutes);
+// Error Handling
+app.use(
+  (
+    err: Error,
+    req: express.Request,
+    res: express.Response,
+    next: express.NextFunction
+  ) => {
+    console.error(err.stack);
+    res.status(500).json({ error: "Internal Server Error" });
+  }
+);
 
-// File Routes
-app.use("/v1/file", fileRoutes);
+// Options for Swagger docs
+const swaggerOptions = {
+  swaggerDefinition,
+  apis: ["./src/routes/*.ts"], // Adjust this to match your API files
+};
 
-// Dashboard Routes
-app.use("/v1/dashboard", dashboardRoutes);
+const swaggerSpec = swaggerJSDoc(swaggerOptions);
+
+app.use("/api-docs", swaggerUi.serve, swaggerUi.setup(swaggerSpec));
+app.get('/swagger', (req, res) => {
+  res.json(swaggerSpec);  // This serves the raw Swagger JSON file
+});
 
 export default app;

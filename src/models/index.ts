@@ -1,2 +1,5 @@
 export * from './user.model'
 export * from './file.model'
+export * from './client.model'
+export * from './apiKey.model'
+export * from './S3Bucket.model'

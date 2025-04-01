@@ -1,14 +1,19 @@
 import { Sequelize } from "sequelize";
-import dotenv from "dotenv";
-import { defineUserModel, User } from "../models";
-import { defineFileModel, File } from "../models/file.model";
+import {
+  defineUserModel,
+  User,
+  defineClientModel,
+  defineClientAssociations,
+  defineApiKeyModel,
+  defineApiKeyAssociations,
+  defineS3BucketModel,
+  defineS3BucketAssociations,
+  defineFileModel,
+  defineFileAssociations,
+} from "../models";
+import { UserType } from "../constants";
+import { DB_NAME, DB_USER, DB_PASSWORD, DB_HOST, DB_PORT, DB_SSL } from "./env";
 
-dotenv.config();
-
-// Destructure environment variables
-const { DB_NAME, DB_USER, DB_PASSWORD, DB_HOST, DB_PORT, DB_SSL } = process.env;
-
-// Initialize Sequelize with PostgreSQL connection
 const sequelize = new Sequelize(DB_NAME!, DB_USER!, DB_PASSWORD, {
   host: DB_HOST,
   port: Number(DB_PORT),
@@ -25,31 +30,29 @@ const sequelize = new Sequelize(DB_NAME!, DB_USER!, DB_PASSWORD, {
   },
 });
 
-// Test the database connection
-const connectDB = async () => {
+const connectDB_PG = async () => {
   try {
     await sequelize.authenticate();
     console.log("✅ Database connected successfully.");
+
+    await defineFileModel(sequelize);
+    await defineUserModel(sequelize);
+    await defineClientModel(sequelize);
+    await defineApiKeyModel(sequelize);
+    await defineS3BucketModel(sequelize);
+
+    await defineFileAssociations();
+    await defineClientAssociations();
+    await defineApiKeyAssociations();
+    await defineS3BucketAssociations();
+
+    await sequelize.sync();
+    await ensureDefaultUser();
+    console.log("✅ Database synchronized.");
   } catch (error) {
     console.error("❌ Unable to connect to the database:", error);
     process.exit(1);
   }
-};
-
-// Define models
-const initModels = async () => {
-  await connectDB();
-  await defineUserModel(sequelize);
-  await defineFileModel(sequelize);
-
-  // Ensure associations are set after initialization
-  User.hasMany(File, { foreignKey: "userId", as: "files" }); // Ensure this runs after both models exist
-  File.belongsTo(User, { foreignKey: "userId", as: "user" });
-
-  // Sync database
-  await sequelize.sync();
-  await ensureDefaultUser(); // Creates tables if they do not exist
-  console.log("✅ Database synchronized.");
 };
 
 // Ensure a default user exists
@@ -62,7 +65,9 @@ async function ensureDefaultUser() {
 
       await User.create({
         name: "Admin",
-        type: "admin",
+        email: "admin@mojo.com.lb",
+        password: "ppjesUO33S",
+        type: UserType.ADMIN,
       });
 
       console.log("Default admin user created successfully.");
@@ -74,7 +79,4 @@ async function ensureDefaultUser() {
   }
 }
 
-// Initialize models and ensure the database is ready
-// initModels().then(() => ensureDefaultUser());
-
-export { sequelize, connectDB, ensureDefaultUser, initModels };
+export { sequelize, connectDB_PG };

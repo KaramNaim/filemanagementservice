@@ -1,8 +1,18 @@
-export * from "./file.routes";
+import { Router, Request, Response } from "express";
+import authRoutes from "./auth.routes";
+import filesRoutes from "./file.routes";
+import clientRoutes from "./client.routes";
+import s3BuketsRoutes from "./s3bucket.routes";
 
-export * from "./user.routes";
+const router = Router();
 
-export * from "./auth.routes";
+router.get("/", (req: Request, res: Response) => {
+  res.status(200).send("Welcome to File Management Service v1");
+});
 
-export * from "./dashboard.routes";
+router.use("/auth", authRoutes);
+router.use("/files", filesRoutes);
+router.use("/clients", clientRoutes);
+router.use("/buckets", s3BuketsRoutes);
 
+export default router;

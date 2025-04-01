@@ -1,28 +1,25 @@
-
 import { DataTypes, Sequelize, Model } from "sequelize";
-import crypto from "crypto";
+import bcrypt from "bcryptjs";
 import { TableNames, UserType } from "../constants";
 
 export class User extends Model {
-
   public id!: number;
   public uuid!: string;
   public name!: string;
+  public email!: string;
+  public password!: string;
   public type!: string;
-  public apiKey!: string;
-  public isDeleted!: boolean;
-  public deletedAt!: Date | null;
-    /**
-   * Generates an API key based on the user's uuid and created date.
-   */
-    public static generateApiKey(uuid: string, createdAt: Date): string {
-      const rawKey = `${uuid}-${createdAt.toISOString()}`;
-      return `k_${crypto.createHash("sha256").update(rawKey).digest("hex")}`;
-    }
+
+  public static async comparePassword(
+    inputPassword: string,
+    storedHash: string
+  ) {
+    return await bcrypt.compare(inputPassword, storedHash);
+  }
 }
 
 export const defineUserModel = async (sequelize: Sequelize) => {
-    return User.init(
+  return User.init(
     {
       id: {
         type: DataTypes.INTEGER,
@@ -40,27 +37,22 @@ export const defineUserModel = async (sequelize: Sequelize) => {
         type: DataTypes.STRING,
         allowNull: false,
       },
+      email: {
+        type: DataTypes.STRING,
+        allowNull: false,
+        unique: true,
+        validate: {
+          isEmail: true, // Ensures valid email format
+        },
+      },
+      password: {
+        type: DataTypes.STRING,
+        allowNull: false,
+      },
       type: {
         type: DataTypes.STRING,
         allowNull: false,
         defaultValue: UserType.EXTERNAL,
-      },
-      apiKey: {
-        type: DataTypes.STRING,
-        allowNull: false,
-        unique: true,
-        defaultValue: function () {
-          const rawKey = `${crypto.randomUUID()}-${(new Date()).toISOString()}`;
-          return `k_${crypto.createHash("sha256").update(rawKey).digest("hex")}`;
-        },
-      },
-      isDeleted: {
-        type: DataTypes.BOOLEAN,
-        defaultValue: false,
-      },
-      deletedAt: {
-        type: DataTypes.DATE,
-        allowNull: true,
       },
     },
     {
@@ -69,10 +61,12 @@ export const defineUserModel = async (sequelize: Sequelize) => {
       timestamps: true, // Enables createdAt and updatedAt
       paranoid: true, // Enables soft delete (deletedAt field)
       hooks: {
-        beforeValidate: async (user: User) => {
-          if (user.isNewRecord && !user.apiKey) {
-            user.apiKey = User.generateApiKey(user.uuid ?? crypto.randomUUID(), new Date());
-          }
+        beforeCreate: async (user: User) => {
+          const hashedPassword = await bcrypt.hash(
+            user.dataValues.password,
+            10
+          );
+          user.setDataValue("password", hashedPassword);
         },
       },
     }

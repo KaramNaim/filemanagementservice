@@ -1,14 +1,19 @@
-import dotenv from "dotenv";
+import { connectDB_PG } from "./config/db-postgres";
 import app from "./app";
-import { initModels } from "./config/db";
+// import awsServerlessExpress from "aws-serverless-express";
+import serverless from "serverless-http";
 
-dotenv.config();
+// Ensure the DB is connected before handling requests
+let isDbConnected = false;
 
-const  PORT  = process.env.APP_PORT || 3001;
+// const server = awsServerlessExpress.createServer(app);
 
-// Start the server after connecting to DB
-initModels().then(() => {
-  app.listen(PORT, () => {
-    console.log(`Server running on port ${PORT}`);
-  });
-});
+// @ts-ignore
+export const handler = async (event, context) => {
+  if (!isDbConnected) {
+    await connectDB_PG();
+    isDbConnected = true;
+  }
+  // return awsServerlessExpress.proxy(server, event, context);
+  return serverless(app)(event, context);
+};
