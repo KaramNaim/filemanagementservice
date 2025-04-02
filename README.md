@@ -26,7 +26,7 @@ Ensure that `dist/server.js` contains the entry point function and that all depe
 
 ### 3. **Configure Environment Variables**
 - In the AWS Lambda function settings, navigate to the **Configuration** tab.
-- Add the required environment variables under the **Environment variables** section.
+- Add the required environment variables under the **Environment variables** section. (Make sure to add NODE_ENV=lambda)
 
 ### 4. **Upload the ZIP File to Lambda**
 - In the AWS Lambda function settings, go to the **Code** tab.
